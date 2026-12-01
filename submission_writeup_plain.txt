@@ -1,0 +1,101 @@
+Beyond the Stopwatch: Quantifying Offensive Line "Redirect Burst" in 10 Hz Combine Tracking to Predict NFL Pass Protection
+
+1. Executive Summary & Football Motivation
+
+Every spring in Indianapolis, NFL front offices invest heavily in evaluating offensive linemen using stopwatch timings and composite athleticism scores. Yet for pass protection—the highest-leverage skill for modern tackles, guards, and centers—traditional Combine testing suffers from two fatal flaws:
+
+1. Massive Participation Bias: 47% of Combine offensive linemen skip the Short Shuttle and ~50% skip the 3-Cone Drill (21% skip the 40-yard dash).
+2. Zero Predictive Signal: Even among linemen who test, straight-line speed (40-yard dash: t = +0.01, p = 0.99), agility shuttle times (short shuttle: t = -0.46, p = 0.65), and even NGS Athleticism Score (p = 0.43–0.91) show no statistically significant relationship with snap-adjusted NFL pass-protection performance.
+
+In contrast, 120 of 121 offensive linemen (99.2%) participate in the on-field 5-Yard Wave Drill (FIVE_YARD_WAVE_DRILL_SLIDE_AND_SHUFFLE), where 10 Hz tracking sensors capture every lateral slide, hard plant, and counter-redirect. On Sundays, offensive linemen rarely lose pass-protection reps because they lack 40-yard straight-line speed; they lose when a pass rusher threatens one shoulder, forces them to plant, and counters—requiring instantaneous deceleration-to-reacceleration without getting stuck flat-footed.
+
+We introduce the Redirect Burst Index (RBI_cz), a cohort-normalized biomechanical metric extracted from 10 Hz Combine Wave Drill trajectories. Across 101 NFL offensive linemen and 56,694 pass-protection snaps (2023–2025 seasons), RBI_cz is statistically orthogonal to traditional Combine metrics (r = -0.03 with 40-yard dash; r = +0.09 with NGS Athleticism Score) yet significantly predicts lower Peak Pressure Probability Allowed Over Expected (p = 0.0176) and lower Pressure Allowed Over Expected (p = 0.0295)—with the strongest impact on Offensive Tackles (p = 0.0153).
+
+
+2. Deconstructing the 5-Yard Wave Drill at 10 Hz
+
+Rather than treating the Wave Drill as a single stopwatch duration, we segment each 10 Hz trajectory into two distinct biomechanical phases:
+
+1. Wave / Mirror Phase: From movement onset (speed s > 1.0 yd/s) until the lineman breaks into the final downfield sprint (x < 42.0 yd). Using scipy.signal.find_peaks on -s(t), we identify each plant-and-redirect trough (typically 4 per rep).
+2. Finish Sprint Phase: The final straight-line burst after x < 42.0 yd.
+
+[INSERT IMAGE: fig1_wave_biomechanics.png]
+Figure 1: 10 Hz spatial trajectory and speed/acceleration profiles comparing an elite-RBI tackle (Ozzy Trapilo, RBI_cz = +2.18, NFL ppp_oe = -0.038) against a sluggish-RBI tackle (J.C. Latham, RBI_cz = -1.87, NFL ppp_oe = +0.021).
+
+At each plant trough inside the Wave Phase, we compute four physical traits from 10 Hz velocity (vx, vy) and 2D vector acceleration |a_vec| = sqrt((dvx/dt)^2 + (dvy/dt)^2):
+
+- Braking Power (wave_braking): Peak deceleration (-min(ds/dt)) in the 0.6 s window entering the plant.
+- Trough Vector Acceleration (wave_trough_avec): Peak |a_vec| within ±0.3 s of the plant trough, capturing 2D change-of-direction force.
+- Re-Acceleration Out of Cut (wave_mean_reaccel): Peak positive ds/dt in the 0.7 s window exiting the plant.
+- Trough Dwell Time (wave_trough_dwell): Time spent below 1.8 yd/s around each plant ("dead-foot" latency).
+
+Critical Methodological Finding: Cross-Year Sensor Calibration Shift
+
+Exploratory checks across the 2023, 2024, and 2025 Combine cohorts revealed a systematic downward shift in raw 10 Hz acceleration magnitudes across draft years: mean wave_trough_avec dropped from 5.54 yd/s^2 (2023) to 5.15 yd/s^2 (2024) to 4.41 yd/s^2 (2025). Pooling raw tracking values across years would conflate sensor/calibration drift with rookie-year NFL learning curves.
+
+To mirror real front-office draft evaluation—comparing prospects against their own Combine class—we z-score each component within draft_year and define the Cohort-Normalized Redirect Burst Index:
+
+RBI_cz = z_year( (z_trough_avec + z_braking + z_reaccel - z_dwell) / 4 )
+
+[INSERT IMAGE: fig2_combine_blindspot.png]
+Figure 2: (A) Controlled |t-statistics| showing traditional Combine drills fail to predict NFL pass protection while RBI_cz clears p < 0.05. (B) Cross-year shift in raw wave_trough_avec necessitating within-cohort normalization.
+
+
+3. Linking Combine Redirect Burst to NFL Pass Protection
+
+Snap-Level Context Adjustment (PAOE & PPPA_OE)
+
+Raw NFL pressure rates are heavily confounded by offensive scheme, quarterback dropback depth, alignment, and blitzes. Using 56,694 pass-protection snaps across 101 Combine OL (50+ snaps each; 44 Tackles, 57 Interior OL), we first fit snap-level baseline expectations for both Pressure Allowed (pa) and Peak Pressure Probability Allowed (ppp) as a function of dropback_duration, pass_rushers_encountered, lined_up_position, and season. Averaging each player's snap-level residuals yields Pressure Allowed Over Expected (pa_oe) and Peak Pressure Probability Allowed Over Expected (ppp_oe), where negative values indicate superior pass protection.
+
+Statistical Results & Out-of-Sample Validation
+
+Controlling for draft_year, is_tackle, combine_weight, arm_length, and ngs_athleticism_score, RBI_cz is a strong, independent predictor of NFL pass protection (n = 101 OL, 56,694 snaps):
+
+- Peak Pressure Prob. OE (ppp_oe): Base R^2 = 0.145 -> Full R^2 = 0.196 | RBI_cz coef = -0.00616, t = -2.42, p = 0.0176
+- Pressure Allowed OE (pa_oe): Base R^2 = 0.094 -> Full R^2 = 0.139 | RBI_cz coef = -0.00494, t = -2.21, p = 0.0295
+- 5-Fold Cross-Validation (ppp_oe out-of-sample r): Base r = +0.181 (p = 0.0703) -> Full (+RBI_cz) r = +0.247 (p = 0.0128)
+
+Across within-cohort quartiles, linemen in the bottom quartile (Q1, low RBI_cz) allow a 9.32% pressure rate (+0.89 pp ppp_oe), compared to 7.43%–8.16% (-1.13 to -0.71 pp ppp_oe) in the top two quartiles (Q3–Q4)—a ~1.2 to 1.9 percentage-point reduction in actual pressure rate despite nearly identical NGS Athleticism Scores.
+
+[INSERT IMAGE: fig3_nfl_translation.png]
+Figure 3: (A) RBI_cz vs. ppp_oe across Tackles and Interior OL. (B) Actual NFL pressure rate and ppp_oe across RBI_cz quartiles.
+
+Biomechanical Drivers & Positional Context
+
+Decomposing RBI_cz reveals that Braking Power (t = -2.68, p = 0.0088 on ppp_oe), Re-Acceleration Out of Cut (t = -2.45, p = 0.0160), and Trough 2D Vector Acceleration (t = -2.34, p = 0.0214) drive the translation. Crucially, subgroup models show that Offensive Tackles (n = 44) exhibit the sharpest reduction in actual Pressure Allowed Over Expected (pa_oe) (t = -2.54, p = 0.0153), reflecting the biomechanical reality of pass-protecting on an island against edge counters.
+
+[INSERT IMAGE: fig4_component_breakdown.png]
+Figure 4: (A) Controlled t-statistics of individual Wave Drill components. (B) Stronger pa_oe signal for Tackles on the perimeter.
+
+
+4. Actionable Scouting & Player Development Applications
+
+Because RBI_cz is uncorrelated with ngs_athleticism_score (r = +0.087, p = 0.38) and draft_overall_pick (r = -0.127, p = 0.25), it immediately surfaces hidden draft value and bust risks that conventional scouting misses.
+
+[INSERT IMAGE: fig5_scouting_quadrant.png]
+Figure 5: Draft-board quadrant mapping ngs_athleticism_score against RBI_cz, colored by NFL ppp_oe (blue = elite pass protection, red = poor).
+
+Selected Scouting Case Studies (Draft Slot | NGS Ath. | RBI_cz | Snaps | Press. Rate | pa_oe | ppp_oe):
+- T.J. Bass (G, 2023 UDFA): NGS 57 | RBI_cz +1.27 | 753 snaps | 4.4% press. | pa_oe -3.2 pp | ppp_oe -4.6 pp -> Hidden UDFA Gem
+- Dominick Puni (G, 2024 Rd 3 #86): NGS 69 | RBI_cz +1.19 | 1,318 snaps | 7.1% press. | pa_oe -1.9 pp | ppp_oe -1.5 pp -> Day-2 Starter Value
+- Ozzy Trapilo (T, 2025 Rd 2 #56): NGS 73 | RBI_cz +2.18 | 352 snaps | 7.1% press. | pa_oe -4.0 pp | ppp_oe -3.8 pp -> Elite Redirect Tackle
+- Zach Frazier (C, 2024 Rd 2 #51): NGS 80 | RBI_cz +1.53 | 1,186 snaps | 4.0% press. | pa_oe -1.5 pp | ppp_oe -1.4 pp -> Blue-Chip Anchor
+- J.C. Latham (T, 2024 Rd 1 #7): NGS 68 | RBI_cz -1.87 | 1,079 snaps | 11.8% press. | pa_oe +1.8 pp | ppp_oe +2.1 pp -> Top-10 Pass-Pro Risk
+- Wyatt Milum (G, 2025 Rd 3 #89): NGS 74 | RBI_cz -1.50 | 57 snaps | 12.3% press. | pa_oe +3.2 pp | ppp_oe +3.9 pp -> Sluggish Redirect
+
+Front-Office & Coaching Recommendations
+
+1. Replace Missing Shuttle Grades with Wave RBI_cz: Nearly half of Combine OL skip the Short Shuttle and 3-Cone, but 99% run the 5-Yard Wave Drill. Teams can immediately compute RBI_cz for every Combine participant—with zero skip bias—to flag Day 3/UDFA pass-protection sleepers (e.g., T.J. Bass) and audit Round 1 tackle investments.
+2. Targeted Off-Season Development: Coaches can decompose a rookie's RBI_cz profile to prescribe individualized footwork: linemen with weak wave_braking need eccentric deceleration and shin-angle plant drills, whereas linemen with long wave_trough_dwell or weak wave_mean_reaccel need reactive plyometric lateral-push drills.
+3. Always Normalize Within Combine Cohort: Tracking vendors and team analytics staffs should z-score Combine kinematics within each draft_year to guard against year-to-year sensor or drill-setup drift.
+
+
+5. Limitations & Future Work
+
+- Sample Horizon: 2025 draftees have only one NFL season of pass-protection snaps, and pa_oe/ppp_oe do not explicitly control for individual pass-rusher quality (e.g., facing All-Pro edge rushers).
+- In-Game Kinematics: Future work with full-play offensive/defensive match-up assignments can isolate 1-on-1 pass-rush counter moves in game_tracking to measure direct Combine-to-Sunday kinematic transfer.
+
+
+Appendix: Reproducibility
+
+All data processing, statistical models, cross-validation, and figure generation are fully reproducible in the attached Public Kaggle Notebook.

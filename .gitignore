@@ -1,0 +1,10 @@
+# Raw Kaggle competition data (>2 GB)
+Data/nfl-big-data-bowl-2027/
+data/nfl-big-data-bowl-2027/
+
+# Python / Jupyter artifacts
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
